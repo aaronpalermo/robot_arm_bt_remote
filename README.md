@@ -1,5 +1,5 @@
 # GOAL
-Control the miniArm programmatically via bluetooth from a Raspberrry Pi.  No app, no extra wires.
+Control the [Hiwonder miniArm](https://www.hiwonder.com/products/miniarm) programmatically via bluetooth from a Raspberrry Pi.  No app, no extra wires.
 
 ## What worked
 The following steps are the shortest possible path to success, without the hours of troubelshooting I spent.
