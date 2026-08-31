@@ -35,12 +35,13 @@ If you don't see the Hiwonder BLE device, press the red and yellow buttons on th
 ```bash
 # 4. Hiwonder uses two CHARACTERISTICS that both have write, which ble-serial does not like, so fix the code.
 sed '87,88s/^/# /' -i .venv/lib/python3.13/site-packages/ble_serial/bluetooth/ble_client.py
-
-# 5. connect to Hiwonder bluetooth
-ble-serial -d 48:87:2D:7A:62:54
-# If you don't see "14:00:35.016 | INFO | main.py: Running main loop!" here, the connection did not work.
 ```
-Without the patch above, you will likely see the following error:
+The command above comments out the following two lines in `ble_client.py`.  If `ble_client.py` is updated in the future and line numbers change, the code above will not work and you will need to manually comment out the assert lines.
+```python
+        assert len(results) == 1, \
+            f'Multiple matching {name} characteristics found, please specify one'
+```
+The Hiwonder BLE publishes multiple CHARACTERISTICs with the "write-without-response", we need to work around that by making ble-serial work around that.  Without the patch above, you will likely see the following error:
 ```
 $ ble-serial -d 48:87:2D:7A:62:54
 15:25:55.396 | INFO | linux_pty.py: Port endpoint created on /tmp/ttyBLE -> /dev/pts/3
@@ -64,6 +65,12 @@ AssertionError: Multiple matching write-without-response characteristics found, 
 15:26:00.020 | INFO | ble_client.py: Stopping Bluetooth event loop
 15:26:00.022 | INFO | ble_client.py: Bluetooth disconnected
 15:26:00.022 | INFO | main.py: Shutdown complete.
+```
+### Connect to Hiwonder miniArm via bluetooth
+```bash
+# 5. connect to Hiwonder bluetooth
+ble-serial -d 48:87:2D:7A:62:54
+# If you don't see "14:00:35.016 | INFO | main.py: Running main loop!" here, the connection did not work.
 ```
 ### Test basic remote controls
 Open a new terminal or use screen/tmux to keep the `ble-serial` connection running while you do the following.
@@ -108,10 +115,10 @@ echo -n 'A90$B90$C90$D90$E90$' > /tmp/ttyBLE
 ## What did NOT work
 
 ### Control servos with Raspberry Pi 4
-Lots of servo jitter, not nearly as smooth as the microcontroller
+Lots of servo jitter because the Pi doesn't run a real-time operating system (RTOS), so the pulse width modulation (PWM) is noisy.  Use the microcontroller (no OS) for smooth servo operation.
 
 ### Direct serial interface
-Not wireless, tethered the Pi to the arm
+Not wireless, tethered the Pi to the arm.  I admit I didn't go too far down this route since BLE is preferred over a wired serial connection.
 
 ## How did I find the serial communication?
 I lucked out in three ways:
@@ -124,7 +131,47 @@ I removed the bluetooth to serial adapter from the miniArm and wired it up to a 
 
 For the serial client, I use PuTTY with 9600 8N1 and XON/XOFF flow control.  This is a screenshot of what the PuTTY terminal looks like when using the app to control the miniArm.  
 ![putty screenshot](./putty_screenshot.png) 
-<BR> It's interesting that the reset button in the app doesn't just issue a target angle command; instead it goes through every angle (with a step of 2) on the way back to the starting position.
+<BR> It's interesting that the reset button in the app doesn't just issue a target angle command; instead it goes through every angle (with a step of 2 for the claw and step 1 for other servos) on the way back to the starting position.
+
+## What exactly does the Hiwonder BLE publish?
+You can find this info by performing a deep scan of the device, see below.
+```
+$ ble-scan -d 48:87:2D:7A:62:54
+Started general BLE scan
+
+48:87:2D:7A:62:54 (rssi=-45): Hiwonder
+
+Finished general BLE scan
+
+Started deep scan of 48:87:2D:7A:62:54
+
+Found device 48:87:2D:7A:62:54: Hiwonder (out of 1)
+SERVICE 00001800-0000-1000-8000-00805f9b34fb (Handle: 1): Generic Access Profile
+     CHARACTERISTIC 00002a00-0000-1000-8000-00805f9b34fb (Handle: 2): Device Name ['read']
+     CHARACTERISTIC 00002a01-0000-1000-8000-00805f9b34fb (Handle: 4): Appearance ['read']
+SERVICE 0000fff0-0000-1000-8000-00805f9b34fb (Handle: 23): Vendor specific
+     CHARACTERISTIC 0000ffe2-0000-1000-8000-00805f9b34fb (Handle: 28): Vendor specific ['write-without-response', 'write']
+         DESCRIPTOR 00002901-0000-1000-8000-00805f9b34fb (Handle: 30): Characteristic User Description
+     CHARACTERISTIC 0000ffe1-0000-1000-8000-00805f9b34fb (Handle: 24): Vendor specific ['read', 'write-without-response', 'write', 'notify']
+         DESCRIPTOR 00002902-0000-1000-8000-00805f9b34fb (Handle: 26): Client Characteristic Configuration
+         DESCRIPTOR 00002901-0000-1000-8000-00805f9b34fb (Handle: 27): Characteristic User Description
+SERVICE 0000180a-0000-1000-8000-00805f9b34fb (Handle: 10): Device Information
+     CHARACTERISTIC 00002a24-0000-1000-8000-00805f9b34fb (Handle: 13): Model Number String ['read']
+     CHARACTERISTIC 00002a23-0000-1000-8000-00805f9b34fb (Handle: 19): System ID ['read']
+     CHARACTERISTIC 00002a28-0000-1000-8000-00805f9b34fb (Handle: 17): Software Revision String ['read']
+     CHARACTERISTIC 00002a26-0000-1000-8000-00805f9b34fb (Handle: 15): Firmware Revision String ['read']
+     CHARACTERISTIC 00002a29-0000-1000-8000-00805f9b34fb (Handle: 11): Manufacturer Name String ['read']
+     CHARACTERISTIC 00002a50-0000-1000-8000-00805f9b34fb (Handle: 21): PnP ID ['read']
+SERVICE 0000ffe0-0000-1000-8000-00805f9b34fb (Handle: 31): Vendor specific
+     CHARACTERISTIC 0000ffe1-0000-1000-8000-00805f9b34fb (Handle: 32): Vendor specific ['read', 'write-without-response', 'write', 'notify']
+         DESCRIPTOR 00002901-0000-1000-8000-00805f9b34fb (Handle: 35): Characteristic User Description
+         DESCRIPTOR 00002902-0000-1000-8000-00805f9b34fb (Handle: 34): Client Characteristic Configuration
+SERVICE 00001801-0000-1000-8000-00805f9b34fb (Handle: 6): Generic Attribute Profile
+     CHARACTERISTIC 00002a05-0000-1000-8000-00805f9b34fb (Handle: 7): Service Changed ['read', 'indicate']
+         DESCRIPTOR 00002902-0000-1000-8000-00805f9b34fb (Handle: 9): Client Characteristic Configuration
+
+Completed deep scan of 48:87:2D:7A:62:54
+```
 
 
 ## Reference URLs
