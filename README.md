@@ -176,7 +176,7 @@ Completed deep scan of 48:87:2D:7A:62:54
 
 ## Reference URLs
 * Hiwonder miniArm on Amazon: https://www.amazon.com/dp/B0D478M8G8
-* FT232RL Mini USB to TTL Serial Converter FTDI Adapter https://www.amazon.com/dp/B0CS3K6ZL
+* FT232RL Mini USB to TTL Serial Converter FTDI Adapter https://www.amazon.com/dp/B0CS3K6ZLS
 * Hiwonder miniArm serial communication docs: https://docs.hiwonder.com/projects/miniArm/en/latest/docs/9.serial_communication_instruction.html#
 * Jake's ble-serial repo: https://github.com/Jakeler/ble-serial
 
